@@ -1,0 +1,38 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot de trading · SIMULACIÓN</title>
+<style>
+:root{--bg:#0f1217;--card:#181d25;--tx:#e6e9ee;--mu:#8b94a3;--g:#2ecc8f;--r:#ff5d6c;--b:#5b9dff;--o:#f5a623}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;padding:16px;max-width:1100px;margin:auto}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mu);margin-bottom:14px}.badge{background:var(--o);color:#000;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border-radius:10px;padding:12px}.k{color:var(--mu);font-size:12px}.v{font-size:22px;font-weight:700;margin-top:2px}
+canvas{width:100%;height:280px;background:var(--card);border-radius:10px}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;text-align:right;border-bottom:1px solid #232a35}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:12px}.pos{color:var(--g)}.neg{color:var(--r)}
+</style>
+<h1>Bot de trading <span class="badge">SIMULACIÓN</span></h1>
+<div class="sub" id="sub">Esperando datos…</div>
+<div class="grid" id="kpis"></div>
+<canvas id="c" width="1000" height="280"></canvas>
+<div class="sub" style="margin-top:6px"><span style="color:var(--g)">━</span> Bot &nbsp; <span style="color:var(--b)">━</span> Comprar y mantener (BTC/ETH/SOL a partes iguales)</div>
+<div class="two"><div class="card"><div class="k">Posiciones</div><table id="pos"></table></div>
+<div class="card"><div class="k">Últimas operaciones</div><table id="tr"></table></div></div>
+<script>
+const f=(x,d=2)=>x.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pc=x=>(x>=0?'+':'')+f(x*100,1)+'%',cl=x=>x>=0?'pos':'neg';
+function draw(s){const c=document.getElementById('c'),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);
+ if(s.length<2)return;const all=s.flat(),mn=Math.min(...all),mx=Math.max(...all),p=24;
+ const X=i=>p+i*(W-2*p)/(s.length-1),Y=v=>H-p-(v-mn)/(mx-mn||1)*(H-2*p);
+ g.strokeStyle='#232a35';g.fillStyle='#8b94a3';g.font='11px sans-serif';
+ for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4,y=Y(v);g.beginPath();g.moveTo(p,y);g.lineTo(W-p,y);g.stroke();g.fillText(f(v,0),2,y-2)}
+ [[1,'#5b9dff'],[0,'#2ecc8f']].forEach(([k,col])=>{g.beginPath();g.strokeStyle=col;g.lineWidth=2;s.forEach((r,i)=>i?g.lineTo(X(i),Y(r[k])):g.moveTo(X(i),Y(r[k])));g.stroke()})}
+async function tick(){try{const s=await (await fetch('state.json?t='+Date.now())).json();if(!s.equity)return;
+ document.getElementById('sub').textContent=`Actualizado ${s.actualizado||''} · Día simulado ${f(s.dia,1)} · Estado: ${s.status} · Estrategias: ${s.strategies.join(', ')||'ninguna'}`;
+ const K=[['Equity (€)',f(s.equity),''],['Retorno',pc(s.ret),cl(s.ret)],['Comprar y mantener',pc(s.bench_ret),cl(s.bench_ret)],['Caída actual',pc(s.dd),cl(s.dd)],
+ ['Caída máx.',pc(s.maxdd),cl(s.maxdd)],['Sharpe (60 d)',f(s.sharpe),cl(s.sharpe)],['Comisiones (€)',f(s.fees),''],['Operaciones',s.n_trades,''],['Pausas de seguridad',s.halts,'']];
+ document.getElementById('kpis').innerHTML=K.map(([k,v,c])=>`<div class="card"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('');
+ document.getElementById('pos').innerHTML='<tr><th>Activo</th><th>Precio</th><th>Valor €</th><th>Peso</th></tr>'+s.positions.map(p=>`<tr><td>${p.asset}</td><td>${f(p.price)}</td><td>${f(p.value)}</td><td>${f(p.weight*100,1)}%</td></tr>`).join('')+`<tr><td>Efectivo</td><td></td><td>${f(s.cash)}</td><td>${f(s.cash/s.equity*100,1)}%</td></tr>`;
+ document.getElementById('tr').innerHTML='<tr><th>Día</th><th>Op.</th><th>Activo</th><th>Valor €</th></tr>'+s.trades.slice(0,10).map(t=>`<tr><td>${t.dia}</td><td class="${t.side=='buy'?'pos':'neg'}">${t.side=='buy'?'compra':'venta'}</td><td>${t.asset}</td><td>${f(t.value)}</td></tr>`).join('');
+ draw(s.series)}catch(e){}}
+tick();setInterval(tick,30000);
+</script></html>
