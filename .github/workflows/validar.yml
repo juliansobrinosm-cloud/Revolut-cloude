@@ -1,0 +1,25 @@
+name: validar-estrategias
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python download_revolut.py --quote EUR --years 2
+      - run: python run.py validate --data datos
+      - name: Guardar selección (y reiniciar la cuenta simulada)
+        run: |
+          rm -f estado_bot.json journal.csv
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then git commit -m "validación"; git push; fi
